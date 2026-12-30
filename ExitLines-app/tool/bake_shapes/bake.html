@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- Opened by tool/bake_shapes/bake_shapes.dart in headless Chrome. Loads shapes.js (path in ?src=)
+     and writes every shape as a RES×RES bitmap into #out, which the Dart tool reads back. -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@900&family=Noto+Sans+Gujarati:wght@900&display=block" rel="stylesheet">
+</head>
+<body>
+<script type="application/json" id="out"></script>
+<script>
+const RES = 128;
+
+// Packs the bitmap row by row, 8 cells per byte, most significant bit first.
+function packBits(inside) {
+  const bytes = new Uint8Array(RES * RES / 8);
+  for (let i = 0; i < RES * RES; i++) {
+    const y = Math.floor(i / RES), x = i % RES;
+    const u = (x + 0.5) / RES * 2 - 1, v = (y + 0.5) / RES * 2 - 1;
+    if (inside(u, v)) bytes[i >> 3] |= 0x80 >> (i & 7);
+  }
+  return btoa(String.fromCharCode(...bytes));
+}
+
+async function bake() {
+  const kit = window.ShapeKit;
+  await kit.fontsReady();
+  await document.fonts.ready;
+  const shapes = kit.shapes.map(s => ({
+    id: s.id, en: s.en, gu: s.gu, category: s.cat, isLetter: !!s.txt,
+    canFlip: s.flip, canRotate: s.rot, canHaveHole: s.hole, minBoard: s.minN,
+    mask: packBits(kit.tester(s)),
+  }));
+  const categories = Object.entries(kit.cats).map(([id, [en, gu]]) => ({ id, en, gu }));
+  document.getElementById('out').textContent = JSON.stringify({ resolution: RES, categories, shapes });
+}
+
+const script = document.createElement('script');
+script.src = new URLSearchParams(location.search).get('src');
+script.onload = bake;
+document.body.appendChild(script);
+</script>
+</body>
+</html>

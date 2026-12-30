@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exit Lines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans:wght@900&family=Noto+Sans+Gujarati:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: calm, quiet puzzle book; one ink colour, lots of air.
+IDEA: an ink maze printed on paper, each line slipping off the page.
+PICTURE: the board fills the screen; a silhouette packed with thin winding arrows.
+COLOUR and TYPE: paper ground, one ink, a warm accent for the title; Fredoka.
+LAYOUT: title bar, drops for lives, the board, two round buttons.
+*/
+:root{--bg:#f4ead8;--ink:#6b4a33;--acc:#c8862a;--btn:#fffaf1;--soft:#a88d74;--drop:#4aa3e8;--hl:#e07b39}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Fredoka,"Noto Sans Gujarati",system-ui,sans-serif;overflow:hidden;
+display:flex;flex-direction:column;align-items:center;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:background .3s}
+#guides{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0}
+header,.sub,main,footer{position:relative;z-index:1}
+header{width:min(560px,100%);display:grid;grid-template-columns:52px 1fr 52px 52px 52px;align-items:center;padding:12px 10px 8px;border-bottom:2px solid color-mix(in srgb,var(--ink) 18%,transparent)}
+header h1{margin:0;text-align:center;font-size:26px;font-weight:700;color:var(--acc);line-height:1.05}
+.ib{width:48px;height:48px;border:0;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;border-radius:12px}
+.ib svg{width:26px;height:26px}
+.ib.lg{font:700 17px Fredoka,"Noto Sans Gujarati",sans-serif}
+.ib:focus-visible,footer button:focus-visible,.ov button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+.sub{width:min(560px,100%);display:flex;justify-content:space-between;align-items:center;padding:10px 18px 0}
+.drops{display:flex;gap:8px}
+.drops svg{width:24px;height:28px;transition:opacity .25s,transform .25s}
+.drops svg.lost{opacity:.18;transform:scale(.8)}
+.sub span{font-size:14px;color:var(--soft)}
+main{flex:1;width:100%;display:flex;align-items:center;justify-content:center;padding:4px 10px;min-height:0}
+#wrap{position:relative;width:min(560px,100%,calc(100vh - 210px));aspect-ratio:1}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
+.shake{animation:sh .32s}
+@keyframes sh{20%{transform:translateX(-6px)}50%{transform:translateX(5px)}80%{transform:translateX(-3px)}}
+footer{display:flex;gap:34px;padding:8px 16px 22px}
+footer button{width:66px;height:66px;border-radius:50%;border:0;background:var(--btn);color:var(--ink);cursor:pointer;display:grid;place-items:center;
+box-shadow:0 6px 16px -6px color-mix(in srgb,var(--ink) 45%,transparent);position:relative}
+footer button.on{background:var(--ink);color:var(--bg)}
+footer button:active{transform:translateY(2px)}
+footer svg{width:30px;height:30px}
+.badge{position:absolute;top:-2px;right:-2px;background:var(--hl);color:#fff;font-size:13px;border-radius:10px;min-width:22px;height:22px;line-height:22px;padding:0 5px}
+.ov{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;
+background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(3px);border-radius:20px}
+.ov.on{display:flex;animation:pop .3s ease-out}
+@keyframes pop{from{opacity:0;transform:scale(.96)}}
+.ov h2{font-size:40px;margin:0;line-height:1.05;color:var(--acc)}
+.ov p{margin:0;color:var(--soft);font-size:17px;max-width:30ch}
+.ov button{font:600 18px Fredoka,system-ui;border:0;border-radius:28px;padding:14px 30px;min-height:52px;background:var(--ink);color:var(--bg);cursor:pointer}
+#win{justify-content:flex-end;background:linear-gradient(transparent 30%,color-mix(in srgb,var(--bg) 96%,transparent) 58%);backdrop-filter:none}
+.sname{font-size:22px;font-weight:600;color:var(--ink)}.sname small{display:block;font-size:16px;color:var(--soft);font-weight:500}
+.btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.ov button.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.ov button.ghost{background:transparent;color:var(--soft);box-shadow:none;min-height:44px;padding:8px 16px}
+.ov p.note{font-size:15px}.ov p.note:empty{display:none}
+.stars{display:flex;gap:6px}.stars svg{width:40px;height:40px}
+@media (prefers-reduced-motion:reduce){.shake,.ov.on{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="guides" aria-hidden="true"></canvas>
+<header>
+  <button class="ib" id="bRestart" aria-label="Restart level"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg></button>
+  <h1 id="lvl">Level 1</h1>
+  <button class="ib lg" id="bLang" aria-label="Change language">ગુ</button>
+  <button class="ib" id="bTheme" aria-label="Change colours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.7 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg></button>
+  <button class="ib" id="bSound" aria-label="Toggle sound"><svg id="sndIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></svg></button>
+</header>
+<div class="sub"><div class="drops" id="drops" aria-label="Lives"></div><span id="left"></span></div>
+<main><div id="wrap">
+  <canvas id="cv" aria-label="Puzzle board"></canvas>
+  <div class="ov" id="win"><div class="stars" id="stars"></div><h2 id="winH"></h2><div class="sname" id="sname"></div><p id="winMsg"></p><button id="next"></button></div>
+  <div class="ov" id="lose"><h2 id="loseH"></h2><p id="loseP"></p><p id="easier" class="note"></p><div class="btns"><button id="retry"></button><button id="newLayout"></button></div><button id="cont" class="ghost" hidden></button></div>
+</div></main>
+<footer>
+  <button id="bGrid" aria-label="Toggle grid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/></svg></button>
+  <button id="bHint" aria-label="Show a hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span class="badge" id="hintN">3</span></button>
+</footer>
+<script src="shapes.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),wrap=$('wrap');
+const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
+const THEMES=[
+  {bg:'#f4ead8',ink:'#6b4a33',acc:'#c8862a',btn:'#fffaf1',soft:'#a88d74',dot:'#dccbb0',drop:'#4aa3e8'},
+  {bg:'#e2eee7',ink:'#23473b',acc:'#2f8a62',btn:'#f7fcf9',soft:'#6b8d80',dot:'#bfd5c9',drop:'#4aa3e8'},
+  {bg:'#1e1b18',ink:'#ead8b8',acc:'#e3a64c',btn:'#2c2824',soft:'#9c8b74',dot:'#3a342d',drop:'#4aa3e8'},
+  {bg:'#eae6f7',ink:'#2f2a5c',acc:'#d0573c',btn:'#ffffff',soft:'#7d78a6',dot:'#cfc9ea',drop:'#4aa3e8'},
+  {bg:'#000000',ink:'#ffffff',acc:'#a8a8a8',btn:'#1c1c1c',soft:'#8c8c8c',dot:'#2e2e2e',drop:'#ffffff'}];
+// ---- board silhouettes ----
+// f: test in [-1,1] (y down). p: SVG paths in a [-100,100] box (inside any = inside).
+// tags: r = may rotate, h = may get a hole. Every shape may be mirrored.
+const K=window.ShapeKit,H=Math.hypot;
+// which shape a level gets: shuffled decks of every picture plus 40 letters, so pictures come about 2 levels in 3
+const deckCache={};
+function deckFor(d){
+  if(deckCache[d])return deckCache[d];
+  const r=rng(d*31337+7),sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  const pics=K.shapes.filter(x=>!x.txt),lets=sh(K.shapes.filter(x=>x.txt)).slice(0,40);
+  return deckCache[d]=sh(pics.concat(lets));
+}
+// the shape of every level, worked out once in order: walk through the shuffled decks,
+// take the next card that fits the board and was not used in the last 20 levels; cards skipped wait their turn
+const RECENT=20,seq=[],waiting=[];let deckNo=0,deckPos=0;
+const boardSize=lv=>Math.min(8+(lv-1)*2,30);
+function nextCard(){let d=deckFor(deckNo);if(deckPos>=d.length){deckNo++;deckPos=0;d=deckFor(deckNo)}return d[deckPos++]}
+function shapeIdFor(lv){
+  while(seq.length<lv-2){
+    const L=seq.length+3,N=boardSize(L),recent=new Set(seq.slice(-RECENT)),ok=c=>c.minN<=N&&!recent.has(c.id);
+    let pick=null;
+    const w=waiting.findIndex(ok);if(w>=0)pick=waiting.splice(w,1)[0];
+    for(let n=0;!pick&&n<2000;n++){const c=nextCard();if(ok(c))pick=c;else waiting.push(c)}
+    seq.push(pick.id);
+  }
+  return seq[lv-3];
+}
+function shapeFor(lv,N){
+  if(lv<3)return{s:K.shapes.find(x=>x.id==='square'),flip:false,rot:0,hole:false};
+  const s=K.shapes.find(x=>x.id===shapeIdFor(lv)),v=rng(lv*977+3);
+  return{s,flip:s.flip&&v()<.5,rot:s.rot?Math.floor(v()*4):0,hole:s.hole&&lv>6&&v()<.35};
+}
+
+const store={get(k,d){try{const v=localStorage.getItem('exitlines2.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('exitlines2.'+k,JSON.stringify(v))}catch(e){}}};
+
+const TX={
+  en:{level:'Level',left:n=>n+(n===1?' line left':' lines left'),cleared:'Cleared!',next:'Next level',retry:'Try again',out:'Out of drops',
+      blocked:'That line was blocked. Hold a line to check its path before tapping.',perfect:'Perfect run, no wrong taps.',
+      wrong:n=>n+' wrong tap'+(n>1?'s':'')+'. Go for a perfect run next time.',hole:' with a hole',lang:'ગુ',newLayout:'New layout',easier:'The new layout will be a little easier.',cont:'Continue +1 drop',challenge:'Challenge',stuckH:'No moves left',stuckP:'No line can get out. Shuffle for a fresh layout, free.',shuffle:'Shuffle'},
+  gu:{level:'સ્તર',left:n=>n+' રેખાઓ બાકી',cleared:'શાબાશ!',next:'આગળનું સ્તર',retry:'ફરી પ્રયાસ કરો',out:'ટીપાં પૂરાં થયાં',
+      blocked:'એ રેખા અટકેલી હતી. ટૅપ કરતાં પહેલાં રેખાને દબાવી રાખીને તેનો રસ્તો જુઓ.',perfect:'સંપૂર્ણ રમત, એક પણ ભૂલ નહીં.',
+      wrong:n=>n+' ખોટા ટૅપ. આગલી વખતે ભૂલ વગર પ્રયાસ કરો.',hole:' (કાણાવાળો)',lang:'EN',newLayout:'નવી ગોઠવણ',easier:'નવી ગોઠવણ થોડી સહેલી હશે.',cont:'ચાલુ રાખો +1 ટીપું',challenge:'પડકાર',stuckH:'કોઈ ચાલ બાકી નથી',stuckP:'કોઈ રેખા બહાર નીકળી શકતી નથી. નવી ગોઠવણ માટે શફલ કરો, મફત.',shuffle:'શફલ'}};
+// Turn on when rewarded ads are added: the lose screen then offers one more drop on the same board.
+const CONTINUE_ENABLED=false;
+function requestContinue(done){done(true)}   // replace with: show rewarded ad, then done(adWasWatched)
+let level=store.get('level',1),sound=store.get('sound',true),showGrid=store.get('grid',false);
+let lang=store.get('lang',(navigator.language||'').toLowerCase().startsWith('gu')?'gu':'en');
+let theme=store.get('theme',matchMedia('(prefers-color-scheme: dark)').matches?2:0),T=THEMES[theme];
+let lastPick=null,N,inMask,curShape=null,reveal=0,arrows,occ,lives,mistakes,hints,hintId=-1,hintT=0,press=null,guide=-1,done=false;
+
+function applyTheme(){T=THEMES[theme];for(const k in T)document.documentElement.style.setProperty('--'+k,T[k])}
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const inside=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
+const dirOf=(a,b)=>DIRS.findIndex(d=>d[0]===b[0]-a[0]&&d[1]===b[1]-a[1]);
+
+function rayBlocker(a,grid){
+  const h=a.path[a.path.length-1],[dx,dy]=DIRS[a.dir];let x=h[0]+dx,y=h[1]+dy;
+  while(inside(x,y)){const o=grid[y*N+x];if(o>=0&&o!==a.id)return o;x+=dx;y+=dy}
+  return -1;
+}
+function selfHit(path,dir){
+  const h=path[path.length-1],[dx,dy]=DIRS[dir];let x=h[0]+dx,y=h[1]+dy;
+  while(inside(x,y)){if(path.some(p=>p[0]===x&&p[1]===y))return true;x+=dx;y+=dy}
+  return false;
+}
+// ---- one layout: fill EVERY cell of the shape with lines, and keep it solvable ----
+// knobs: maxLen (line length), straight (chance to keep going straight), outward (chance a head points the short way out)
+function headDir(path){return path.length>1?dirOf(path[path.length-2],path[path.length-1]):path.dir1}
+// cells of the shape that a head's ray crosses before leaving the board
+function rayCells(path,dir){const h=path[path.length-1],[dx,dy]=DIRS[dir];let x=h[0]+dx,y=h[1]+dy,n=0;while(inside(x,y)){if(inMask[y*N+x])n++;x+=dx;y+=dy}return n}
+// ids of lines that can never get out (empty array = whole board can be cleared)
+function stuckLines(lines,grid){
+  const g=grid.slice();let left=lines.filter(Boolean),moved=true;
+  while(moved&&left.length){moved=false;const keep=[];
+    for(const a of left){if(rayBlocker(a,g)<0){for(const [x,y] of a.path)g[y*N+x]=-1;moved=true}else keep.push(a)}
+    left=keep}
+  return left.map(a=>a.id);
+}
+function buildBoard(seed,maxLen,straight,outward){
+  const r=rng(seed),grid=new Array(N*N).fill(-1),lines=[];
+  const put=(path,dir)=>{const a={id:lines.length,path,dir};lines.push(a);for(const [x,y] of path)grid[y*N+x]=a.id;return a};
+  const drop=a=>{for(const [x,y] of a.path)grid[y*N+x]=-1;lines[a.id]=null};
+  const okDir=(path,dir)=>dir>=0&&!selfHit(path,dir);
+  // pick which end is the head: outward = the end whose ray crosses fewer shape cells
+  const orient=path=>{
+    const back=path.slice().reverse(),dA=dirOf(path[path.length-2],path[path.length-1]),dB=dirOf(back[back.length-2],back[back.length-1]);
+    const opts=[[path,dA],[back,dB]].filter(([p,d])=>okDir(p,d));
+    if(!opts.length)return null;if(opts.length===1)return opts[0];
+    opts.sort((a,b)=>rayCells(a[0],a[1])-rayCells(b[0],b[1]));
+    return r()<outward?opts[0]:opts[1];
+  };
+  const solvable=()=>stuckLines(lines,grid).length===0;
+  // 1) grow lines through the shape
+  const cells=[...Array(N*N).keys()].filter(c=>inMask[c]).sort(()=>r()-.5);
+  for(const c of cells){
+    if(grid[c]>=0)continue;
+    const path=[[c%N,Math.floor(c/N)]],used=new Set([c]),target=2+Math.floor(r()*r()*maxLen+r()*3);
+    while(path.length<target){
+      const [x,y]=path[path.length-1];
+      const opts=DIRS.map((d,i)=>[x+d[0],y+d[1],i]).filter(([nx,ny])=>inside(nx,ny)&&inMask[ny*N+nx]&&grid[ny*N+nx]<0&&!used.has(ny*N+nx));
+      if(!opts.length)break;
+      const last=path.length>1?dirOf(path[path.length-2],path[path.length-1]):-1;
+      let pick=opts[Math.floor(r()*opts.length)];
+      const st=opts.find(o=>o[2]===last);if(st&&r()<straight)pick=st;
+      path.push([pick[0],pick[1]]);used.add(pick[1]*N+pick[0]);
+    }
+    if(path.length<2)continue;
+    const o=orient(path);if(o)put(o[0],o[1]);
+  }
+  // 2) break loops of lines that block each other: reverse one, else split it, else take it out
+  for(let guard=0;guard<400;guard++){
+    const st=stuckLines(lines,grid);if(!st.length)break;
+    const a=lines[st[Math.floor(r()*st.length)]],before=st.length;let fixed=false;
+    const back=a.path.slice().reverse(),bd=back.length>1?dirOf(back[back.length-2],back[back.length-1]):-1;
+    if(okDir(back,bd)){drop(a);const b=put(back,bd);if(stuckLines(lines,grid).length<before){fixed=true}else{drop(b);put(a.path,a.dir)}}
+    if(!fixed&&a.path.length>=4){
+      const cur=lines.find(l=>l&&l.path===a.path);
+      if(cur){drop(cur);const m=Math.floor(a.path.length/2),p1=a.path.slice(0,m),p2=a.path.slice(m);
+        const o1=orient(p1),o2=orient(p2);
+        if(o1&&o2){const x1=put(o1[0],o1[1]),x2=put(o2[0],o2[1]);if(stuckLines(lines,grid).length<before)fixed=true;else{drop(x1);drop(x2);put(a.path,a.dir)}}
+        else put(a.path,a.dir)}
+    }
+    if(!fixed){const cur=lines.find(l=>l&&l.path===a.path);if(cur)drop(cur)}
+  }
+  // 3) fill every empty cell of the shape
+  const tryAdd=(path,dir)=>{if(!okDir(path,dir))return false;const b=put(path,dir);if(solvable())return true;drop(b);return false};
+  for(let pass=0;pass<6;pass++){
+    const empty=[...Array(N*N).keys()].filter(c=>inMask[c]&&grid[c]<0).sort(()=>r()-.5);
+    if(!empty.length)break;
+    for(const c of empty){
+      if(grid[c]>=0)continue;
+      const cx=c%N,cy=Math.floor(c/N),nb=DIRS.map(([dx,dy])=>[cx+dx,cy+dy]).filter(([x,y])=>inside(x,y));
+      let done=false;
+      // a) grow a neighbour line's tail into this cell (its head stays put)
+      for(const [x,y] of nb){const id=grid[y*N+x];if(id<0)continue;const a=lines[id],t=a.path[0];
+        if(t[0]!==x||t[1]!==y)continue;
+        drop(a);if(tryAdd([[cx,cy],...a.path],a.dir)){done=true;break}put(a.path,a.dir)}
+      // b) a new 2-cell line with an empty neighbour
+      if(!done)for(const [x,y] of nb){if(!inMask[y*N+x]||grid[y*N+x]>=0)continue;
+        const o=orient([[cx,cy],[x,y]]),alt=[[x,y],[cx,cy]];
+        if(o&&tryAdd(o[0],o[1])){done=true;break}
+        if(tryAdd(alt,dirOf(alt[0],alt[1]))){done=true;break}
+        if(tryAdd([[cx,cy],[x,y]],dirOf([cx,cy],[x,y]))){done=true;break}}
+      // c) grow a neighbour line's head into this cell (the arrow turns toward it)
+      if(!done)for(const [x,y] of nb){const id=grid[y*N+x];if(id<0)continue;const a=lines[id],h=a.path[a.path.length-1];
+        if(h[0]!==x||h[1]!==y)continue;
+        drop(a);if(tryAdd([...a.path,[cx,cy]],dirOf([x,y],[cx,cy]))){done=true;break}put(a.path,a.dir)}
+      // d) last resort: a one-cell arrow
+      if(!done){const ds=[0,1,2,3].sort((a,b)=>rayCells([[cx,cy]],a)-rayCells([[cx,cy]],b));
+        for(const d of ds)if(tryAdd([[cx,cy]],d)){done=true;break}}
+      // e) still nothing: free a neighbour line so the next pass can re-pack this corner
+      if(!done){const id=nb.map(([x,y])=>grid[y*N+x]).find(v=>v>=0);if(id!=null&&pass<5)drop(lines[id])}
+    }
+  }
+  // 4) tidy up: fold one-cell arrows into a neighbour's tail, or pair two of them into a short line
+  for(let pass=0;pass<3;pass++)for(const one of lines.slice()){
+    if(!one||lines[one.id]!==one||one.path.length!==1)continue;   // skip lines already merged away
+    const [cx,cy]=one.path[0],nb=DIRS.map(([dx,dy])=>[cx+dx,cy+dy]).filter(([x,y])=>inside(x,y)&&grid[y*N+x]>=0);
+    for(const [x,y] of nb){if(lines[one.id]!==one)break;const b=lines[grid[y*N+x]];if(!b||b===one)continue;
+      const t=b.path[0],h=b.path[b.path.length-1];let np=null,nd=null;
+      if(b.path.length===1){np=[[cx,cy],[x,y]];nd=dirOf([cx,cy],[x,y]);}
+      else if(t[0]===x&&t[1]===y){np=[[cx,cy],...b.path];nd=b.dir;}
+      else if(h[0]===x&&h[1]===y){np=[...b.path,[cx,cy]];nd=dirOf([x,y],[cx,cy]);}
+      if(!np||!okDir(np,nd))continue;
+      drop(one);drop(b);const m=put(np,nd);
+      if(solvable())break;
+      drop(m);put(b.path,b.dir);put(one.path,one.dir);
+    }
+  }
+  const list=lines.filter(Boolean).map((a,i)=>({id:i,path:a.path,dir:a.dir}));
+  const cellsIn=inMask.filter(Boolean).length,fill=list.reduce((t,a)=>t+a.path.length,0)/cellsIn;
+  return{list,fill};
+}
+// ---- safety: every cell has exactly one line, lines are unbroken, and the board clears with the game's own rules ----
+function validBoard(list){
+  const g=new Array(N*N).fill(-1);
+  for(const a of list){
+    for(let i=0;i<a.path.length;i++){const [x,y]=a.path[i];if(!inside(x,y)||g[y*N+x]>=0)return false;g[y*N+x]=a.id;
+      if(i&&Math.abs(x-a.path[i-1][0])+Math.abs(y-a.path[i-1][1])!==1)return false}
+    if(a.path.length>1&&a.dir!==dirOf(a.path[a.path.length-2],a.path[a.path.length-1]))return false;
+  }
+  return stuckLines(list,g).length===0;
+}
+// ---- how hard a layout is: solve it in waves ----
+function measure(list){
+  const g=new Array(N*N).fill(-1);for(const a of list)for(const [x,y] of a.path)g[y*N+x]=a.id;
+  let left=list.slice(),waves=[];
+  while(left.length){
+    const free=left.filter(a=>rayBlocker(a,g)<0);if(!free.length)break;
+    waves.push(free.length);for(const a of free)for(const [x,y] of a.path)g[y*N+x]=-1;
+    left=left.filter(a=>!free.includes(a));
+  }
+  const n=list.length,cells=list.reduce((t,a)=>t+a.path.length,0);
+  return{lines:n,free:waves[0]/n,depth:waves.length,avgLen:cells/n,turns:list.reduce((t,a)=>{let k=0;for(let i=2;i<a.path.length;i++)if(dirOf(a.path[i-2],a.path[i-1])!==dirOf(a.path[i-1],a.path[i]))k++;return t+k},0)/n};
+}
+// ---- difficulty: 0 (very easy) to 100 (very hard) ----
+const clamp01=v=>Math.max(0,Math.min(1,v));
+function score(m){
+  return Math.round(100*(
+    .35*clamp01((.6-m.free)/.45)+       // few lines can move at the start
+    .25*clamp01((m.depth-3)/12)+        // long chains: many waves before the last line is free
+    .15*clamp01((m.avgLen-3)/4)+        // long lines are harder to trace
+    .10*clamp01(m.turns/1.8)+           // bends per line
+    .15*clamp01((m.lines-10)/80)));     // more lines to work through
+}
+// target for a level: fast ramp, then a slow climb that never goes flat;
+// every 10th level is a challenge (+12), the level after it a breather (-8);
+// each new layout after failing is 10 easier (max -30)
+function targetScore(lv,layout=0){
+  let t=22+40*(1-Math.exp(-lv/30))+.06*lv;
+  if(lv%10===0)t+=12;else if(lv%10===1&&lv>1)t-=8;
+  t-=Math.min(3,layout)*10;
+  return Math.max(8,Math.min(92,Math.round(t)));
+}
+const isChallenge=lv=>lv%10===0;
+// layout settings tried for each level: [line length factor, chance to go straight, chance a head points outward]
+const CAND=[[.6,.6,.85],[1,.75,.85],[1.5,.88,.85],[.6,.6,.5],[1,.75,.5],[1.5,.88,.5],[.6,.6,.15],[1,.75,.15],[1.5,.88,.15],[.8,.7,1],[1.2,.8,.3],[1.8,.9,0]];
+// easy layout settings, added when a player asks for a new layout after failing
+const EASY=[[.4,.5,1],[.5,.55,.95],[.6,.6,1],[.45,.65,.9],[.7,.6,1],[.55,.5,.9]];
+const scoreCache={};
+function generate(lv,layout=0){
+  N=boardSize(lv);
+  curShape=shapeFor(lv,N);inMask=K.mask(curShape.s,N,curShape);
+  // a new layout must be clearly easier than the one before it
+  let cap=Infinity;
+  if(layout>0){
+    const key=lv+'.'+(layout-1);
+    if(scoreCache[key]==null)generate(lv,layout-1);
+    cap=scoreCache[key]-4;
+    curShape=shapeFor(lv,N);inMask=K.mask(curShape.s,N,curShape);
+  }
+  const base=Math.min(4+lv,Math.round(N*1.4)),target=Math.min(targetScore(lv,layout),cap);
+  const cands=[];
+  const tryBuild=(k,lenMul,straight,outward)=>{
+    const seed=lv*7919+13+layout*1000003+k*7777,b=buildBoard(seed,Math.max(3,Math.round(base*lenMul)),straight,outward);
+    if(!validBoard(b.list))return;   // never ship a broken board
+    const m=measure(b.list);cands.push({list:b.list,m,sc:score(m),fill:b.fill});
+  };
+  CAND.forEach((c,k)=>tryBuild(k,...c));
+  if(layout>0)EASY.forEach((c,k)=>{tryBuild(200+k,...c);tryBuild(300+k,...c)});
+  for(let k=0;!cands.length&&k<40;k++)tryBuild(500+k,...CAND[k%CAND.length]);   // all rejected: keep trying new seeds
+  // a new layout that is not easier than the last one: keep trying easy layouts (up to 4 more rounds)
+  if(layout>0)for(let round=0;round<4&&!cands.some(c=>c.fill>=1&&c.sc<cap+4);round++)EASY.forEach((c,k)=>tryBuild(1000+round*50+k,...c));
+  const full=cands.filter(c=>c.fill>=1),pool=full.length?full:cands;
+  const under=pool.filter(c=>c.sc<=cap);
+  const best=under.length?under.reduce((a,b)=>Math.abs(b.sc-target)<Math.abs(a.sc-target)?b:a)
+                         :pool.reduce((a,b)=>b.sc<a.sc?b:a);   // none below the cap: take the easiest one
+  scoreCache[lv+'.'+layout]=best.sc;
+  lastPick={target,score:best.sc,fill:best.fill,...best.m};
+  return best.list.map(a=>({...a,state:'idle',t:0,bump:0,bumpT:0,flash:0,alpha:1}));
+}
+function rebuildOcc(){occ=new Array(N*N).fill(-1);for(const a of arrows)if(a.state==='idle')for(const [x,y] of a.path)occ[y*N+x]=a.id}
+
+let layout=0;
+function start(lv,lay){
+  level=lv;store.set('level',level);reveal=0;
+  layout=lay==null?store.get('lay.'+lv,0):lay;store.set('lay.'+lv,layout);
+  arrows=generate(lv,layout);rebuildOcc();
+  lives=3;mistakes=0;hints=3;hintId=-1;done=false;guide=-1;
+  for(const a of arrows){const h=a.path[a.path.length-1],[dx,dy]=DIRS[a.dir],ext=a.path.slice();let x=h[0],y=h[1];
+    for(let i=0;i<N+a.path.length+3;i++){x+=dx;y+=dy;ext.push([x,y])}a.ext=ext}
+  $('win').classList.remove('on');$('lose').classList.remove('on');
+  ui();
+}
+function ui(){
+  if(!arrows)return;
+  const t=TX[lang],sn=curShape?(lang==='gu'?curShape.s.gu:curShape.s.en)+(curShape.hole?t.hole:''):'';
+  document.documentElement.lang=lang==='gu'?'gu':'en';
+  $('lvl').textContent=t.level+' '+level;$('bLang').textContent=t.lang;
+  $('winH').textContent=t.cleared;$('next').textContent=t.next;$('retry').textContent=t.retry;$('loseH').textContent=t.out;$('loseP').textContent=t.blocked;$('newLayout').textContent=t.newLayout;$('cont').textContent=t.cont;
+  const left=arrows.filter(a=>a.state==='idle').length;
+  $('left').textContent=(isChallenge(level)?'★ '+t.challenge+' · ':'')+sn+' · '+t.left(left);
+  const drop='<path d="M12 2.5C9 7 5 10.8 5 15a7 7 0 0 0 14 0c0-4.2-4-8-7-12.5z" fill="var(--drop)"/><path d="M9 15.5a3 3 0 0 0 2.5 3" stroke="#fff" stroke-opacity=".6" stroke-width="1.6" fill="none" stroke-linecap="round"/>';
+  $('drops').innerHTML=[0,1,2].map(i=>`<svg viewBox="0 0 24 24" class="${i<lives?'':'lost'}">${drop}</svg>`).join('');
+  $('hintN').textContent=hints;
+  $('bGrid').classList.toggle('on',showGrid);
+  $('sndIco').innerHTML=sound?'<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>':'<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>';
+}
+
+// --- sound ---
+let ac;
+function whoosh(ok){
+  if(!sound)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;
+    if(ok){const len=.3,b=ac.createBuffer(1,ac.sampleRate*len,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/d.length);
+      const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type='bandpass';f.Q.value=1.1;
+      f.frequency.setValueAtTime(450,t);f.frequency.exponentialRampToValueAtTime(3000,t+len);g.gain.value=.3;s.connect(f).connect(g).connect(ac.destination);s.start()}
+    else{const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(220,t);o.frequency.exponentialRampToValueAtTime(110,t+.18);
+      g.gain.setValueAtTime(.22,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g).connect(ac.destination);o.start();o.stop(t+.25)}
+    if(navigator.vibrate)navigator.vibrate(ok?8:[30,40,30]);
+  }catch(e){}
+}
+
+// --- drawing ---
+let W=0,dpr=1;
+function resize(){dpr=window.devicePixelRatio||1;W=wrap.clientWidth;cv.width=W*dpr;cv.height=W*dpr}
+const ro=new ResizeObserver(resize);ro.observe(wrap);
+const geo=()=>{const pad=W*.03;return{pad,cell:(W-pad*2)/N}};
+function at(ext,u){u=Math.max(0,u);const i=Math.min(Math.floor(u),ext.length-2),f=u-i,a=ext[i],b=ext[i+1];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]}
+function drawArrow(a,col,cell,P){
+  const L=a.path.length-1,s=a.t+a.bump,pts=[at(a.ext,s)];
+  for(let i=Math.floor(s)+1;i<s+L;i++)pts.push(a.ext[i]);
+  pts.push(at(a.ext,s+L));
+  if(L===0){const [dx,dy]=DIRS[a.dir];pts[0]=[pts[0][0]-dx*.42,pts[0][1]-dy*.42]}   // one-cell arrow: short stub behind its head
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=Math.max(1.6,cell*.19);ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(P(p[0]),P(p[1])):ctx.moveTo(P(p[0]),P(p[1])));ctx.stroke();
+  // arrowhead: 60% of a cell wide (7–22 px), about 48% long, tip kept inside its own cell
+  const h=pts[pts.length-1],[dx,dy]=DIRS[a.dir],cx0=P(h[0]),cy0=P(h[1]);
+  const hw=Math.max(3.5,Math.min(11,cell*.30)),len=hw*1.6,tip=cell*.44;
+  const tx=cx0+dx*tip,ty=cy0+dy*tip,bx=tx-dx*len,by=ty-dy*len;
+  ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(bx-dy*hw,by+dx*hw);ctx.lineTo(bx+dy*hw,by-dx*hw);ctx.closePath();ctx.fill();
+}
+// path guides (grid button): from every arrowhead, a faint line straight out to the edge of the screen
+const gcv=document.getElementById('guides'),gctx=gcv.getContext('2d');let guidesShown=false;
+function drawGuides(pad,cell){
+  const vw=innerWidth,vh=innerHeight;
+  if(gcv.width!==Math.round(vw*dpr)||gcv.height!==Math.round(vh*dpr)){gcv.width=Math.round(vw*dpr);gcv.height=Math.round(vh*dpr)}
+  gctx.setTransform(dpr,0,0,dpr,0,0);
+  if(!showGrid){if(guidesShown){gctx.clearRect(0,0,vw,vh);guidesShown=false}return}
+  guidesShown=true;gctx.clearRect(0,0,vw,vh);
+  const r=cv.getBoundingClientRect(),k=r.width/W;
+  gctx.strokeStyle=T.soft;gctx.globalAlpha=.45;gctx.lineWidth=Math.max(1,cell*k*.08);gctx.lineCap='round';gctx.beginPath();
+  for(const a of arrows){if(a.state!=='idle')continue;
+    const h=a.path[a.path.length-1],[dx,dy]=DIRS[a.dir],x=r.left+(pad+(h[0]+.5)*cell)*k,y=r.top+(pad+(h[1]+.5)*cell)*k;
+    gctx.moveTo(x+dx*cell*k*.5,y+dy*cell*k*.5);gctx.lineTo(dx>0?vw:dx<0?0:x,dy>0?vh:dy<0?0:y)}
+  gctx.stroke();gctx.globalAlpha=1;
+}
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(W&&N){
+    const {pad,cell}=geo(),P=v=>pad+(v+.5)*cell;
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,W);
+    // shape dots: always on, one in the centre of every cell of the shape (they show once its line has left)
+    ctx.fillStyle=T.dot;for(let i=0;i<N*N;i++)if(inMask[i]){ctx.beginPath();ctx.arc(P(i%N),P(Math.floor(i/N)),Math.max(1.5,cell*.1),0,7);ctx.fill()}
+    drawGuides(pad,cell);
+    if(guide>=0){const a=arrows[guide],h=a.path[a.path.length-1],[dx,dy]=DIRS[a.dir],b=rayBlocker(a,occ);
+      let x=h[0],y=h[1];while(inside(x+dx,y+dy)&&(b<0||occ[(y+dy)*N+x+dx]!==b)){x+=dx;y+=dy}
+      ctx.setLineDash([cell*.25,cell*.25]);ctx.lineWidth=Math.max(1.5,cell*.14);ctx.strokeStyle=b<0?'#2e9d63':'#e5484d';
+      ctx.beginPath();ctx.moveTo(P(h[0]),P(h[1]));ctx.lineTo(P(x)+dx*cell*(b<0?1.5:.5),P(y)+dy*cell*(b<0?1.5:.5));ctx.stroke();ctx.setLineDash([])}
+    if(reveal>0){reveal=Math.min(1,reveal+dt*1.6);const e=1-(1-reveal)**3;ctx.fillStyle=T.acc;
+      for(let i=0;i<N*N;i++)if(inMask[i]){const x=i%N,y=Math.floor(i/N),d=H(x-N/2,y-N/2)/(N*.7),a=Math.max(0,Math.min(1,e*2.2-d));if(a<=0)continue;
+        const sz=cell*(.35+.6*a);ctx.globalAlpha=.25+.75*a;ctx.beginPath();ctx.roundRect(P(x)-sz/2,P(y)-sz/2,sz,sz,sz*.3);ctx.fill()}
+      ctx.globalAlpha=1}
+    hintT+=dt;
+    for(const a of arrows){
+      if(a.state==='gone')continue;
+      if(a.state==='out'){a.v+=dt*90;a.t+=a.v*dt;if(a.t>a.path.length+3)a.alpha=Math.max(0,a.alpha-dt*3);if(a.t>a.path.length+N+1||a.alpha<=0)a.state='gone'}
+      if(a.bumpT>0){a.bumpT-=dt;a.bump=Math.sin((1-Math.max(0,a.bumpT)/.3)*Math.PI)*.35}else a.bump=0;
+      if(a.flash>0)a.flash-=dt;
+      let col=T.ink;
+      if(a.flash>0)col='#e5484d';else if(a.id===hintId&&a.state==='idle')col=(Math.sin(hintT*7)>0)?T.acc:T.ink;else if(a.id===guide)col=T.acc;
+      ctx.globalAlpha=a.alpha;drawArrow(a,col,cell,P);ctx.globalAlpha=1;
+    }
+    if(!done&&arrows.every(a=>a.state==='gone'))win();
+  }
+  requestAnimationFrame(frame);
+}
+
+// --- input: tap the line under the finger, or the nearest one within a cell ---
+function pick(e){
+  const r=cv.getBoundingClientRect(),k=W/r.width,{pad,cell}=geo();
+  const fx=((e.clientX-r.left)*k-pad)/cell-.5,fy=((e.clientY-r.top)*k-pad)/cell-.5;
+  let bestId=-1,bd=1.1;
+  for(let y=Math.round(fy)-1;y<=Math.round(fy)+1;y++)for(let x=Math.round(fx)-1;x<=Math.round(fx)+1;x++){
+    if(!inside(x,y)||occ[y*N+x]<0)continue;const d=Math.hypot(x-fx,y-fy);if(d<bd){bd=d;bestId=occ[y*N+x]}}
+  return bestId;
+}
+cv.addEventListener('pointerdown',e=>{
+  if(done||lives<=0)return;const id=pick(e);if(id<0)return;
+  press={id,long:false,timer:setTimeout(()=>{press.long=true;guide=id},380)};
+});
+cv.addEventListener('pointerup',()=>{if(!press)return;clearTimeout(press.timer);const p=press;press=null;guide=-1;if(!p.long)tap(p.id)});
+cv.addEventListener('pointerleave',()=>{if(press){clearTimeout(press.timer);press=null;guide=-1}});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+function tap(id){
+  const a=arrows[id];if(a.state!=='idle')return;
+  const b=rayBlocker(a,occ);
+  if(b<0){a.state='out';a.v=14;if(hintId===id)hintId=-1;rebuildOcc();whoosh(true);ui();checkStuck()}
+  else{a.flash=.5;a.bumpT=.3;arrows[b].flash=.35;lives--;mistakes++;whoosh(false);
+    wrap.classList.remove('shake');void wrap.offsetWidth;wrap.classList.add('shake');ui();
+    if(lives<=0)setTimeout(lose,450)}
+}
+function checkStuck(){
+  const idle=arrows.filter(a=>a.state==='idle');
+  if(!idle.length||idle.some(a=>rayBlocker(a,occ)<0))return;
+  const t=TX[lang];setTimeout(()=>{
+    $('loseH').textContent=t.stuckH;$('loseP').textContent=t.stuckP;$('easier').textContent='';
+    $('retry').hidden=true;$('newLayout').textContent=t.shuffle;$('newLayout').classList.remove('alt');$('cont').hidden=true;
+    $('lose').classList.add('on');$('newLayout').focus()},500);
+}
+function lose(){
+  $('retry').hidden=false;
+  const fails=store.get('fails.'+level,0)+1;store.set('fails.'+level,fails);
+  const many=fails>=2;   // first retry: same board to learn from; after that, push a fresh easier layout
+  $('retry').classList.toggle('alt',many);$('newLayout').classList.toggle('alt',!many);
+  $('easier').textContent=many&&layout<3?TX[lang].easier:'';
+  $('cont').hidden=!CONTINUE_ENABLED;
+  $('lose').classList.add('on');(many?$('newLayout'):$('retry')).focus();
+}
+function win(){
+  done=true;store.set('level',level+1);store.set('fails.'+level,0);
+  const n=mistakes===0?3:mistakes===1?2:1,star=on=>`<svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z" fill="${on?'var(--acc)':'var(--dot)'}"/></svg>`;
+  $('stars').innerHTML=[0,1,2].map(i=>star(i<n)).join('');
+  const t=TX[lang],s=curShape.s,main=lang==='gu'?s.gu:s.en,sub=lang==='gu'?s.en:s.gu;
+  $('winMsg').textContent=mistakes===0?t.perfect:t.wrong(mistakes);
+  $('sname').innerHTML='';$('sname').append(main);if(sub!==main){const sm=document.createElement('small');sm.textContent=sub;$('sname').append(sm)}
+  reveal=0.0001;
+  setTimeout(()=>{$('win').classList.add('on');$('next').focus()},900);
+}
+$('next').onclick=()=>start(level+1);
+$('retry').onclick=()=>start(level,layout);
+$('newLayout').onclick=()=>start(level,layout+1);
+$('cont').onclick=()=>requestContinue(ok=>{if(!ok)return;lives=1;$('lose').classList.remove('on');ui()});
+$('bRestart').onclick=()=>start(level,layout);
+$('bHint').onclick=()=>{if(done||hints<=0)return;const a=arrows.find(a=>a.state==='idle'&&rayBlocker(a,occ)<0);if(a){hintId=a.id;hintT=0;hints--;ui()}};
+$('bGrid').onclick=()=>{showGrid=!showGrid;store.set('grid',showGrid);ui()};
+$('bTheme').onclick=()=>{theme=(theme+1)%THEMES.length;store.set('theme',theme);applyTheme()};
+$('bLang').onclick=()=>{lang=lang==='gu'?'en':'gu';store.set('lang',lang);ui()};
+$('bSound').onclick=()=>{sound=!sound;store.set('sound',sound);ui()};
+addEventListener('keydown',e=>{if(e.key==='r')start(level);if(e.key==='h')$('bHint').click();if(e.key==='g')$('bGrid').click();if(e.key==='Enter'&&done)start(level+1)});
+
+applyTheme();resize();requestAnimationFrame(frame);
+K.fontsReady().then(()=>start(level));
+}
+</script>
+</body>
+</html>
